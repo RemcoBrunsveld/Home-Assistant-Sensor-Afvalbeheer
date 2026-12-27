@@ -1,0 +1,86 @@
+name: Sync upstream
+
+# Keeps this fork (upstream + the "Overig" collector) up to date.
+# Every day: merge the latest upstream release, run the tests and, only when they
+# pass, push to master and publish a release named <upstream version>.1.
+# On a merge conflict or failing test nothing is pushed and the run fails, so
+# GitHub notifies the owner. Own fixes in between can be released as .2, .3, ...
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+
+env:
+  UPSTREAM: pippyn/Home-Assistant-Sensor-Afvalbeheer
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - name: Merge latest upstream release
+        id: merge
+        run: |
+          tag="$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name)"
+          if ! [[ "$tag" =~ ^v[0-9]+(\.[0-9]+)+$ ]]; then
+            echo "::error::Unexpected upstream tag: $tag"
+            exit 1
+          fi
+          git fetch --no-tags "https://github.com/$UPSTREAM.git" "refs/tags/$tag:refs/upstream/$tag"
+          if git merge-base --is-ancestor "refs/upstream/$tag" HEAD; then
+            echo "Already up to date with $tag"
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! git merge --no-ff -m "Merge upstream $tag" "refs/upstream/$tag"; then
+            echo "::error::Merge conflict with upstream $tag: $(git diff --name-only --diff-filter=U | tr '\n' ' ')"
+            exit 1
+          fi
+          echo "updated=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python
+        if: steps.merge.outputs.updated == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Run tests
+        if: steps.merge.outputs.updated == 'true'
+        run: |
+          python3 -m pip install -r requirements_test.txt ruff
+          python3 -m ruff check --select E9,F63,F7,F82 custom_components/afvalbeheer tests
+          # Some upstream tests fail now and then, so retry only the failed ones.
+          # A real failure keeps failing and stops the update.
+          python3 -m pytest tests/ -q && exit 0
+          for attempt in 1 2 3 4 5; do
+            echo "Retry $attempt of the failed tests"
+            python3 -m pytest tests/ -q --last-failed --last-failed-no-failures none && exit 0
+          done
+          exit 1
+
+      - name: Push and release
+        if: steps.merge.outputs.updated == 'true'
+        env:
+          TAG: ${{ steps.merge.outputs.tag }}
+        run: |
+          git push origin HEAD:master
+          gh release create "$TAG.1" \
+            --target "$(git rev-parse HEAD)" \
+            --title "$TAG.1" \
+            --notes "Upstream [$TAG](https://github.com/$UPSTREAM/releases/tag/$TAG) plus the Overig collector for manually entered collection dates."
