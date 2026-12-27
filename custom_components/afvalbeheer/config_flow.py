@@ -107,11 +107,17 @@ def _optional_text(key, current):
     return vol.Optional(key, description={"suggested_value": current})
 
 
+def _collector_option(name):
+    """Return the form value of a collector."""
+    return name.lower() if _is_custom_collector(name) else name
+
+
 def _waste_collector_selector():
-    # Collector names are shown as-is; only CUSTOM_COLLECTOR has a translated label
+    # Collector names are shown as-is; only CUSTOM_COLLECTOR has a translated label. Its option
+    # is lowercase because Home Assistant does not accept capitals in translation keys.
     return selector.SelectSelector(
         selector.SelectSelectorConfig(
-            options=WASTE_COLLECTORS,
+            options=[_collector_option(name) for name in WASTE_COLLECTORS],
             mode=selector.SelectSelectorMode.DROPDOWN,
             translation_key=CONF_WASTE_COLLECTOR,
         )
@@ -894,7 +900,7 @@ class AfvalbeheerOptionsFlowHandler(_CustomCollectorSteps, config_entries.Option
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema({
-                vol.Required(CONF_WASTE_COLLECTOR, default=default_collector): _waste_collector_selector(),
+                vol.Required(CONF_WASTE_COLLECTOR, default=_collector_option(default_collector)): _waste_collector_selector(),
             }),
         )
 

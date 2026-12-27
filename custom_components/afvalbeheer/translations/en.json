@@ -313,7 +313,7 @@
         },
         "wastecollector": {
             "options": {
-                "Overig": "Other"
+                "overig": "Other"
             }
         }
     }

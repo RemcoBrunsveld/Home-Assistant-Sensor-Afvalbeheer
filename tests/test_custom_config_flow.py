@@ -24,7 +24,7 @@ from custom_components.afvalbeheer.const import (
 
 async def _start_custom_flow(hass):
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
-    return await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_WASTE_COLLECTOR: "Overig"})
+    return await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_WASTE_COLLECTOR: "overig"})
 
 
 def _custom_entry(**overrides):
@@ -116,7 +116,7 @@ async def test_options_flow_edits_dates_and_keeps_name(hass):
     entry.add_to_hass(hass)
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_WASTE_COLLECTOR: "Overig"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_WASTE_COLLECTOR: "overig"})
     assert result["step_id"] == "custom"
     # The name is part of the unique_ids, so it is not offered again
     assert CONF_NAME not in result["data_schema"].schema
@@ -152,7 +152,7 @@ async def test_options_flow_waste_type_change_removes_old_sensor(hass):
         assert entity_registry.async_get_entity_id("sensor", DOMAIN, "overig_thuis_gft")
 
         result = await hass.config_entries.options.async_init(entry.entry_id)
-        result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_WASTE_COLLECTOR: "Overig"})
+        result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_WASTE_COLLECTOR: "overig"})
         result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_CUSTOM_WASTE_TYPE: "PMD"})
         result = await hass.config_entries.options.async_configure(
             result["flow_id"], {CONF_CUSTOM_DATES: ["2030-01-01", "2030-01-15"]}
@@ -190,7 +190,7 @@ async def test_yaml_import_keeps_custom_dates_and_waste_type(hass):
 async def test_collector_dropdown_lists_overig_last_with_translated_label(hass):
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
     config = result["data_schema"].schema[CONF_WASTE_COLLECTOR].config
-    assert config["options"][-1] == "Overig"
+    assert config["options"][-1] == "overig"
     assert config["translation_key"] == CONF_WASTE_COLLECTOR
 
 
@@ -200,7 +200,7 @@ def test_collector_label_is_translated_per_language():
 
     translations = Path(__file__).parent.parent / "custom_components" / "afvalbeheer" / "translations"
     labels = {
-        path.stem: json.loads(path.read_text(encoding="utf-8"))["selector"][CONF_WASTE_COLLECTOR]["options"]["Overig"]
+        path.stem: json.loads(path.read_text(encoding="utf-8"))["selector"][CONF_WASTE_COLLECTOR]["options"]["overig"]
         for path in translations.glob("*.json")
     }
     assert labels == {"nl": "Overig", "en": "Other", "fr": "Autre", "de": "Sonstige", "el": "Άλλο"}
